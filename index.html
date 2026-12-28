@@ -1,0 +1,3325 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Android → OpenHarmony API 映射与适配助手</title>
+<style>
+  :root {
+    --bg: #f5f6fa; --card: #ffffff; --ink: #1f2430; --sub: #6b7280;
+    --brand: #0a59f7; --brand-soft: #e8efff; --line: #e5e8ef;
+    --direct: #16a34a; --direct-bg: #e9f9ef;
+    --rewrite: #d97706; --rewrite-bg: #fdf3e3;
+    --wrap: #dc2626; --wrap-bg: #fdeaea;
+    --warn: #9333ea; --warn-bg: #f5edfd;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+  header {
+    background: linear-gradient(120deg, #0a59f7 0%, #4d8bff 100%);
+    color: #fff; padding: 28px 20px 22px; text-align: center;
+  }
+  header h1 { font-size: 22px; font-weight: 700; }
+  header p { margin-top: 6px; font-size: 13px; opacity: .9; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 18px 14px 40px; }
+  .stats { display: flex; gap: 10px; justify-content: center; margin: -34px auto 14px; position: relative; }
+  .stat {
+    background: var(--card); border-radius: 12px; padding: 10px 18px; box-shadow: 0 4px 14px rgba(10,89,247,.12);
+    font-size: 13px; color: var(--sub);
+  }
+  .stat b { display: block; font-size: 20px; color: var(--ink); }
+  .searchbox {
+    display: flex; gap: 10px; align-items: center; background: var(--card);
+    border: 1.5px solid var(--line); border-radius: 14px; padding: 6px 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  }
+  .searchbox input {
+    flex: 1; border: none; outline: none; font-size: 15px; padding: 10px 4px; background: transparent; color: var(--ink);
+  }
+  .searchbox .icon { font-size: 18px; }
+  .clear { border: none; background: #eef1f6; color: var(--sub); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 12px; }
+  .clear:hover { background: #e2e6ee; }
+  .filters { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    border: 1.5px solid var(--line); background: var(--card); color: var(--sub);
+    padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 12.5px; transition: all .15s;
+  }
+  .chip:hover { border-color: var(--brand); color: var(--brand); }
+  .chip.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .levelbar { display: flex; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .level-chip { font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer; border: 1.5px solid transparent; }
+  .level-chip.off { opacity: .35; }
+  .result-meta { font-size: 12.5px; color: var(--sub); margin: 8px 2px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.03);
+  }
+  .card .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card .from { font-weight: 600; font-size: 14.5px; font-family: Consolas, Menlo, monospace; color: #0f172a; }
+  .card .arrow { color: var(--brand); font-weight: 700; }
+  .card .to { font-weight: 600; font-size: 14.5px; font-family: Consolas, Menlo, monospace; color: var(--brand); }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+  .badge.cat { background: var(--brand-soft); color: var(--brand); }
+  .badge.direct { background: var(--direct-bg); color: var(--direct); }
+  .badge.rewrite { background: var(--rewrite-bg); color: var(--rewrite); }
+  .badge.wrap { background: var(--wrap-bg); color: var(--wrap); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); }
+  .card .note { margin-top: 8px; font-size: 13px; color: var(--sub); }
+  .card .src { margin-top: 4px; font-size: 11px; color: #b3bac6; }
+  footer { text-align: center; font-size: 12px; color: #aab1bd; padding: 18px 0 30px; line-height: 1.9; }
+  .empty { text-align: center; color: var(--sub); padding: 50px 0; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Android → OpenHarmony API 映射与适配助手</h1>
+  <p>开源 · 可查询 · 可扩展的迁移映射知识库（v0）</p>
+</header>
+
+<div class="wrap">
+  <div class="stats">
+    <div class="stat"><b id="stat-total">0</b>映射条目</div>
+    <div class="stat"><b id="stat-cat">0</b>个分类</div>
+    <div class="stat"><b id="stat-wrap">0</b>需自行封装</div>
+  </div>
+
+  <div class="searchbox">
+    <span class="icon">🔍</span>
+    <input id="search" type="text" placeholder="搜索 Android API 或鸿蒙 API（支持双向，如 RecyclerView / LazyForEach / 列表）" autocomplete="off">
+    <button class="clear" id="btn-clear">清空</button>
+  </div>
+
+  <div class="filters" id="cats"></div>
+  <div class="levelbar" id="levels"></div>
+  <div class="result-meta" id="meta"></div>
+  <div id="list"></div>
+</div>
+
+<footer>
+  数据来源：openharmony-skills（API_MAPPING / UI_COMPARE / FEATURE_COMPARE / COMMON_PATTERNS / COMPONENT_MAPPING）<br>
+  扩充方法：编辑 data.js，照格式添加一行即可 · 已合并 A2OH SHIM-INDEX；A2OH 其余 9 份领域文档提取中
+</footer>
+
+<script>
+// ============================================================
+// Android → OpenHarmony API 映射知识库
+// 数据来源：
+//   - 老师资料 openharmony-skills（API_MAPPING / UI_COMPARE / FEATURE_COMPARE / COMMON_PATTERNS / COMPONENT_MAPPING）
+//   - A2OH（Apache 2.0，Android→OpenHarmony 迁移指南）
+// 如何扩充：照格式在数组中加一行即可。
+// level 取值：direct=直接对应 | rewrite=需改写 | wrap=需自行封装 | warn=注意
+// ============================================================
+
+const MAPPING_DATA = [
+  {
+    "android": "android.app.Activity",
+    "harmonyos": "@Entry @Component（Page 组件）",
+    "category": "core",
+    "note": "Activity 转换为 Page 组件",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "android.app.Fragment",
+    "harmonyos": "@Component（普通组件）",
+    "category": "core",
+    "note": "Fragment 转换为普通组件",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "android.content.Context",
+    "harmonyos": "common.UIAbilityContext",
+    "category": "core",
+    "note": "上下文获取方式不同",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "android.os.Bundle",
+    "harmonyos": "路由参数对象（router）",
+    "category": "core",
+    "note": "通过 router 传递参数",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "android.content.Intent",
+    "harmonyos": "Want（@kit.AbilityKit）",
+    "category": "core",
+    "note": "Intent 映射为 Want",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "RecyclerView",
+    "harmonyos": "List + LazyForEach",
+    "category": "ui",
+    "note": "列表组件",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "GridView",
+    "harmonyos": "Grid + LazyForEach",
+    "category": "ui",
+    "note": "网格组件",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "ViewPager",
+    "harmonyos": "Swiper",
+    "category": "ui",
+    "note": "滑动翻页容器",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "LinearLayout",
+    "harmonyos": "Column / Row",
+    "category": "ui",
+    "note": "线性布局（垂直/水平）",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "RelativeLayout",
+    "harmonyos": "RelativeContainer",
+    "category": "ui",
+    "note": "相对布局",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "ConstraintLayout",
+    "harmonyos": "RelativeContainer",
+    "category": "ui",
+    "note": "约束布局，需要特殊处理",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "CardView",
+    "harmonyos": "Column + 圆角阴影样式",
+    "category": "ui",
+    "note": "通过装饰器实现卡片样式",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "LinearLayout(vertical)",
+    "harmonyos": "Column",
+    "category": "layout",
+    "note": "垂直排列",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "LinearLayout(horizontal)",
+    "harmonyos": "Row",
+    "category": "layout",
+    "note": "水平排列",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "FrameLayout",
+    "harmonyos": "Stack",
+    "category": "layout",
+    "note": "层叠布局",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "ScrollView",
+    "harmonyos": "Scroll",
+    "category": "layout",
+    "note": "滚动容器",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "NestedScrollView",
+    "harmonyos": "Scroll",
+    "category": "layout",
+    "note": "嵌套滚动",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "ViewPager2",
+    "harmonyos": "Swiper",
+    "category": "layout",
+    "note": "滑动翻页",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "ListView",
+    "harmonyos": "List",
+    "category": "layout",
+    "note": "列表（旧版）",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "RecyclerView(Grid)",
+    "harmonyos": "Grid",
+    "category": "layout",
+    "note": "网格列表",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "TextView",
+    "harmonyos": "Text",
+    "category": "ui",
+    "note": "text→text，textSize→fontSize",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "EditText",
+    "harmonyos": "TextInput",
+    "category": "ui",
+    "note": "hint→placeholder",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "Button",
+    "harmonyos": "Button",
+    "category": "ui",
+    "note": "事件处理方式不同",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "ImageView",
+    "harmonyos": "Image",
+    "category": "ui",
+    "note": "显示图片",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "CheckBox",
+    "harmonyos": "Checkbox",
+    "category": "ui",
+    "note": "checked→select",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "RadioButton",
+    "harmonyos": "Radio",
+    "category": "ui",
+    "note": "需配合 RadioGroup",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "Switch",
+    "harmonyos": "Toggle",
+    "category": "ui",
+    "note": "checked→isOn",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "ProgressBar",
+    "harmonyos": "Progress",
+    "category": "ui",
+    "note": "进度条",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "SeekBar",
+    "harmonyos": "Slider",
+    "category": "ui",
+    "note": "滑块",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "RatingBar",
+    "harmonyos": "Rating",
+    "category": "ui",
+    "note": "评分组件",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "SearchView",
+    "harmonyos": "Search",
+    "category": "ui",
+    "note": "事件绑定方式不同",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "CalendarView",
+    "harmonyos": "CalendarPicker",
+    "category": "ui",
+    "note": "日期选择器",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "DatePicker",
+    "harmonyos": "DatePicker",
+    "category": "ui",
+    "note": "需处理回调",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "TimePicker",
+    "harmonyos": "TimePicker",
+    "category": "ui",
+    "note": "时间选择器",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "TabLayout",
+    "harmonyos": "Tabs",
+    "category": "ui",
+    "note": "配合 TabContent 使用",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "BottomNavigationView",
+    "harmonyos": "Tabs",
+    "category": "ui",
+    "note": "底部导航",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "Toolbar",
+    "harmonyos": "Navigation",
+    "category": "ui",
+    "note": "顶部导航",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "FloatingActionButton",
+    "harmonyos": "Button（圆形样式）",
+    "category": "ui",
+    "note": "设置圆形样式实现",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "VideoView",
+    "harmonyos": "Video",
+    "category": "ui",
+    "note": "需配置视频控制器",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "WebView",
+    "harmonyos": "Web",
+    "category": "ui",
+    "note": "需配置 WebviewController",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "layout_width",
+    "harmonyos": ".width()",
+    "category": "style",
+    "note": "match_parent→'100%'，wrap_content→'auto'",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "layout_height",
+    "harmonyos": ".height()",
+    "category": "style",
+    "note": "同上",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "layout_margin",
+    "harmonyos": ".margin()",
+    "category": "style",
+    "note": "四边距",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "padding",
+    "harmonyos": ".padding()",
+    "category": "style",
+    "note": "内边距",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "background",
+    "harmonyos": ".backgroundColor()",
+    "category": "style",
+    "note": "颜色背景",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "backgroundTint",
+    "harmonyos": ".backgroundColor()",
+    "category": "style",
+    "note": "着色",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "alpha",
+    "harmonyos": ".opacity()",
+    "category": "style",
+    "note": "透明度",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "visibility",
+    "harmonyos": ".visibility()",
+    "category": "style",
+    "note": "Visible/Hidden/None",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "textColor",
+    "harmonyos": ".fontColor()",
+    "category": "style",
+    "note": "文字颜色",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "textSize",
+    "harmonyos": ".fontSize()",
+    "category": "style",
+    "note": "字号，单位 fp",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "textStyle(bold)",
+    "harmonyos": ".fontWeight(FontWeight.Bold)",
+    "category": "style",
+    "note": "加粗",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "fontFamily",
+    "harmonyos": ".fontFamily()",
+    "category": "style",
+    "note": "字体",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "textAlign",
+    "harmonyos": ".textAlign()",
+    "category": "style",
+    "note": "对齐方式",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "lineHeight",
+    "harmonyos": ".lineHeight()",
+    "category": "style",
+    "note": "行高",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "maxLines",
+    "harmonyos": ".maxLines()",
+    "category": "style",
+    "note": "最大行数",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "ellipsize",
+    "harmonyos": ".textOverflow()",
+    "category": "style",
+    "note": "省略方式",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "cornerRadius",
+    "harmonyos": ".borderRadius()",
+    "category": "style",
+    "note": "圆角",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "strokeWidth+strokeColor",
+    "harmonyos": ".border()",
+    "category": "style",
+    "note": "边框",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "elevation",
+    "harmonyos": ".shadow()",
+    "category": "style",
+    "note": "阴影",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "gravity",
+    "harmonyos": ".align()",
+    "category": "style",
+    "note": "对齐方式",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "layout_weight",
+    "harmonyos": "flexGrow / flexShrink",
+    "category": "style",
+    "note": "权重分配",
+    "level": "rewrite",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "layout_centerInParent",
+    "harmonyos": ".align() 居中",
+    "category": "style",
+    "note": "居中定位",
+    "level": "direct",
+    "source": "UI_COMPARE.md"
+  },
+  {
+    "android": "Room Database",
+    "harmonyos": "RelationalStore",
+    "category": "storage",
+    "note": "关系型数据库",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "SharedPreferences",
+    "harmonyos": "Preferences",
+    "category": "storage",
+    "note": "轻量级键值存储",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "SQLiteOpenHelper",
+    "harmonyos": "RdbStore",
+    "category": "storage",
+    "note": "数据库帮助类",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "ContentProvider",
+    "harmonyos": "DataShare",
+    "category": "storage",
+    "note": "跨应用数据共享",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "MediaStore",
+    "harmonyos": "photoAccessHelper",
+    "category": "media",
+    "note": "媒体库访问（API 22+）",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "BitmapFactory",
+    "harmonyos": "image.createImageSource",
+    "category": "media",
+    "note": "图片解码",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "ExifInterface",
+    "harmonyos": "image.ImagePacker",
+    "category": "media",
+    "note": "图片元信息",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "CursorLoader",
+    "harmonyos": "FetchResult",
+    "category": "media",
+    "note": "异步查询结果",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Glide / Coil",
+    "harmonyos": "@ohos.multimedia.image",
+    "category": "media",
+    "note": "图片加载库",
+    "level": "rewrite",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "CameraX",
+    "harmonyos": "@ohos.multimedia.camera",
+    "category": "media",
+    "note": "相机",
+    "level": "rewrite",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "MediaPlayer",
+    "harmonyos": "@ohos.multimedia.media",
+    "category": "media",
+    "note": "音视频播放",
+    "level": "rewrite",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "OkHttp",
+    "harmonyos": "@kit.NetworkKit http",
+    "category": "network",
+    "note": "HTTP 请求",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Retrofit",
+    "harmonyos": "需自行封装",
+    "category": "network",
+    "note": "鸿蒙无直接对应，需自行封装网络层",
+    "level": "wrap",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "READ_EXTERNAL_STORAGE",
+    "harmonyos": "ohos.permission.READ_IMAGEVIDEO",
+    "category": "permission",
+    "note": "读媒体权限",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "WRITE_EXTERNAL_STORAGE",
+    "harmonyos": "ohos.permission.WRITE_IMAGEVIDEO",
+    "category": "permission",
+    "note": "写媒体权限",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "CAMERA",
+    "harmonyos": "ohos.permission.CAMERA",
+    "category": "permission",
+    "note": "相机权限",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "INTERNET",
+    "harmonyos": "ohos.permission.INTERNET",
+    "category": "permission",
+    "note": "网络权限",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "ACCESS_FINE_LOCATION",
+    "harmonyos": "ohos.permission.APPROXIMATELY_LOCATION",
+    "category": "permission",
+    "note": "定位权限",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Thread",
+    "harmonyos": "taskpool（@kit.TaskPoolKit）",
+    "category": "async",
+    "note": "后台线程",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "ExecutorService",
+    "harmonyos": "taskpool",
+    "category": "async",
+    "note": "线程池",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Coroutine",
+    "harmonyos": "async / await",
+    "category": "async",
+    "note": "协程",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "LiveData",
+    "harmonyos": "@Observed + @ObjectLink",
+    "category": "async",
+    "note": "可观察数据",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Flow",
+    "harmonyos": "自定义实现",
+    "category": "async",
+    "note": "冷流，需自行实现",
+    "level": "wrap",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Handler",
+    "harmonyos": "不推荐使用",
+    "category": "async",
+    "note": "建议改用 taskpool/异步回调",
+    "level": "warn",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Log / Logger",
+    "harmonyos": "hilog",
+    "category": "utils",
+    "note": "日志输出",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Toast",
+    "harmonyos": "promptAction",
+    "category": "utils",
+    "note": "轻提示",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Snackbar",
+    "harmonyos": "自定义组件",
+    "category": "utils",
+    "note": "需自行实现",
+    "level": "wrap",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Dialog",
+    "harmonyos": "CustomDialog",
+    "category": "utils",
+    "note": "对话框",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Gson",
+    "harmonyos": "JSON.parse / JSON.stringify",
+    "category": "utils",
+    "note": "JSON 序列化",
+    "level": "direct",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "SimpleDateFormat",
+    "harmonyos": "@kit.I18nKit",
+    "category": "utils",
+    "note": "日期格式化",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "Locale",
+    "harmonyos": "I18n",
+    "category": "utils",
+    "note": "本地化",
+    "level": "rewrite",
+    "source": "API_MAPPING.md"
+  },
+  {
+    "android": "onCreate()",
+    "harmonyos": "aboutToAppear()",
+    "category": "lifecycle",
+    "note": "组件即将出现",
+    "level": "direct",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "onStart()",
+    "harmonyos": "onAppear()",
+    "category": "lifecycle",
+    "note": "组件出现",
+    "level": "direct",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "onResume()",
+    "harmonyos": "onPageShow()",
+    "category": "lifecycle",
+    "note": "页面显示",
+    "level": "direct",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "onPause()",
+    "harmonyos": "onPageHide()",
+    "category": "lifecycle",
+    "note": "页面隐藏",
+    "level": "direct",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "onStop()",
+    "harmonyos": "aboutToDisappear()",
+    "category": "lifecycle",
+    "note": "组件即将销毁",
+    "level": "direct",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "onDestroy()",
+    "harmonyos": "aboutToDisappear()",
+    "category": "lifecycle",
+    "note": "组件销毁",
+    "level": "direct",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "Service",
+    "harmonyos": "ServiceExtensionAbility",
+    "category": "core",
+    "note": "后台服务",
+    "level": "rewrite",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "BroadcastReceiver",
+    "harmonyos": "emitter 事件订阅/发布",
+    "category": "core",
+    "note": "事件机制",
+    "level": "rewrite",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "ViewModel",
+    "harmonyos": "@Observed 类",
+    "category": "core",
+    "note": "状态管理",
+    "level": "rewrite",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "Repository",
+    "harmonyos": "数据层类",
+    "category": "core",
+    "note": "数据访问层",
+    "level": "direct",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "LocationManager",
+    "harmonyos": "@ohos.geoLocationManager",
+    "category": "device",
+    "note": "位置服务",
+    "level": "rewrite",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "NotificationManager",
+    "harmonyos": "@ohos.notificationManager",
+    "category": "device",
+    "note": "通知管理",
+    "level": "rewrite",
+    "source": "FEATURE_COMPARE.md"
+  },
+  {
+    "android": "object 单例（Kotlin）",
+    "harmonyos": "静态 class + 私有构造函数",
+    "category": "pattern",
+    "note": "单例模式写法",
+    "level": "rewrite",
+    "source": "COMMON_PATTERNS.md"
+  },
+  {
+    "android": "回调接口 Callback",
+    "harmonyos": "Promise + async/await",
+    "category": "pattern",
+    "note": "回调转 Promise",
+    "level": "rewrite",
+    "source": "COMMON_PATTERNS.md"
+  },
+  {
+    "android": "?. 安全调用 / ?: elvis",
+    "harmonyos": "?. / ??",
+    "category": "pattern",
+    "note": "空安全处理",
+    "level": "direct",
+    "source": "COMMON_PATTERNS.md"
+  },
+  {
+    "android": "data class",
+    "harmonyos": "class + constructor(Partial)",
+    "category": "pattern",
+    "note": "数据类写法",
+    "level": "rewrite",
+    "source": "COMMON_PATTERNS.md"
+  },
+  {
+    "android": "enum class",
+    "harmonyos": "export enum",
+    "category": "pattern",
+    "note": "枚举",
+    "level": "direct",
+    "source": "COMMON_PATTERNS.md"
+  },
+  {
+    "android": "interface 实现（:）",
+    "harmonyos": "interface implements",
+    "category": "pattern",
+    "note": "接口实现关键字不同",
+    "level": "direct",
+    "source": "COMMON_PATTERNS.md"
+  },
+  {
+    "android": "object Constants",
+    "harmonyos": "static readonly 或 export const",
+    "category": "pattern",
+    "note": "常量定义",
+    "level": "direct",
+    "source": "COMMON_PATTERNS.md"
+  },
+  {
+    "android": "Log.d/i/e",
+    "harmonyos": "hilog.debug/info/error",
+    "category": "pattern",
+    "note": "需定义 DOMAIN",
+    "level": "rewrite",
+    "source": "COMMON_PATTERNS.md"
+  },
+  {
+    "android": "AsyncTask",
+    "harmonyos": "async 方法 + await",
+    "category": "pattern",
+    "note": "异步任务",
+    "level": "rewrite",
+    "source": "COMPONENT_MAPPING.md"
+  },
+  {
+    "android": "RecyclerView.ViewHolder",
+    "harmonyos": "ListItem",
+    "category": "pattern",
+    "note": "列表项",
+    "level": "rewrite",
+    "source": "COMPONENT_MAPPING.md"
+  },
+  {
+    "android": "AlertDialog.Builder",
+    "harmonyos": "@CustomDialog + CustomDialogController",
+    "category": "pattern",
+    "note": "对话框构建",
+    "level": "rewrite",
+    "source": "COMPONENT_MAPPING.md"
+  },
+  {
+    "android": "ActivityCompat.requestPermissions",
+    "harmonyos": "abilityAccessCtrl.requestPermissionsFromUser",
+    "category": "pattern",
+    "note": "运行时权限请求",
+    "level": "rewrite",
+    "source": "COMPONENT_MAPPING.md"
+  },
+  {
+    "android": "setContentView(R.layout.xxx)",
+    "harmonyos": "build() { ... }",
+    "category": "pattern",
+    "note": "布局加载",
+    "level": "rewrite",
+    "source": "COMPONENT_MAPPING.md"
+  },
+  {
+    "android": "LayoutInflater.inflate",
+    "harmonyos": "@Component 组件 + 声明式构建",
+    "category": "pattern",
+    "note": "Fragment 视图加载",
+    "level": "rewrite",
+    "source": "COMPONENT_MAPPING.md"
+  },
+  {
+    "android": "SQLiteDatabase",
+    "harmonyos": "@ohos.data.relationalStore",
+    "category": "storage",
+    "note": "数据库操作（Tier1 直接映射）",
+    "level": "rewrite",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "Sensor 系列 API",
+    "harmonyos": "@ohos.sensor",
+    "category": "device",
+    "note": "传感器（Tier1 直接映射）",
+    "level": "rewrite",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "HttpURLConnection",
+    "harmonyos": "@ohos.net.http",
+    "category": "network",
+    "note": "Java 原生 HTTP 请求（Tier1）",
+    "level": "rewrite",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "Activity 生命周期",
+    "harmonyos": "UIAbility 生命周期",
+    "category": "lifecycle",
+    "note": "生命周期事件需重新对应（Tier2）",
+    "level": "rewrite",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "AlarmManager",
+    "harmonyos": "reminderAgentManager",
+    "category": "device",
+    "note": "定时提醒，调度模型不同（Tier2）",
+    "level": "rewrite",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "ContentProvider",
+    "harmonyos": "DataShareExtensionAbility",
+    "category": "storage",
+    "note": "跨应用数据共享（Tier2）",
+    "level": "rewrite",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "android.widget.*（整体）",
+    "harmonyos": "ArkUI 声明式组件",
+    "category": "ui",
+    "note": "命令式→声明式，结构性鸿沟（Tier3 最难）",
+    "level": "wrap",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "android.view.*（整体）",
+    "harmonyos": "ArkUI 组件树",
+    "category": "ui",
+    "note": "View 体系无对应，需整体重构（Tier3）",
+    "level": "wrap",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "android.opengl",
+    "harmonyos": "OH GPU 相关 API",
+    "category": "media",
+    "note": "图形渲染，需改造（Tier3）",
+    "level": "wrap",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "android.renderscript",
+    "harmonyos": "无对应",
+    "category": "media",
+    "note": "需自行寻找替代方案（Tier3）",
+    "level": "wrap",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "android.accounts",
+    "harmonyos": "无直接对应（不同身份模型）",
+    "category": "core",
+    "note": "账号体系不同，需重新设计（Tier3）",
+    "level": "wrap",
+    "source": "A2OH/SHIM-INDEX.md"
+  },
+  {
+    "android": "android.database.sqlite.SQLiteOpenHelper",
+    "harmonyos": "relationalStore.getRdbStore() / RdbStore",
+    "category": "storage",
+    "note": "删除 Helper 子类，改用 getRdbStore(context, storeConfig) 获取 RdbStore，onCreate/onUpgrade 逻辑合并到初始化函数",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.database.sqlite.SQLiteDatabase",
+    "harmonyos": "relationalStore.RdbStore",
+    "category": "storage",
+    "note": "数据库 CRUD 对象，insert/update/delete/query 均为异步 Promise",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.content.ContentValues",
+    "harmonyos": "relationalStore.ValuesBucket",
+    "category": "storage",
+    "note": "改用普通对象字面量 {key: value}，值类型为 number/string/boolean/Uint8Array/null",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.database.Cursor",
+    "harmonyos": "relationalStore.ResultSet",
+    "category": "storage",
+    "note": "goToFirstRow/goToNextRow 遍历，getString(getColumnIndex()) 取值，finally 中 close()",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "SQLiteDatabase.rawQuery(sql, args)",
+    "harmonyos": "rdbStore.querySql(sql, args)",
+    "category": "storage",
+    "note": "原生 SQL 查询，参数保持一致，返回 Promise<ResultSet>",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "SQLiteDatabase.execSQL(sql)",
+    "harmonyos": "rdbStore.executeSql(sql)",
+    "category": "storage",
+    "note": "建表与 DDL 语句执行，需 await",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.content.SharedPreferences",
+    "harmonyos": "@ohos.data.preferences Preferences",
+    "category": "storage",
+    "note": "轻量级键值存储，dataPreferences.getPreferences(context, name) 获取实例",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "SharedPreferences.Editor (putString/apply/commit)",
+    "harmonyos": "prefs.put() + prefs.flush()",
+    "category": "storage",
+    "note": "写入后必须调用 flush() 才会持久化，无 apply 与 commit 之分",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.content.ContentProvider",
+    "harmonyos": "DataShareExtensionAbility",
+    "category": "storage",
+    "note": "query/insert/update/delete 转为同名方法，在 module.json5 注册 type:dataShare",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.content.ContentResolver",
+    "harmonyos": "@ohos.data.dataShare dataShareHelper",
+    "category": "storage",
+    "note": "dataShare.createDataShareHelper(context, uri) 创建，helper.query(uri, predicates, columns)",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "SQLiteDatabase.beginTransaction()/setTransactionSuccessful()/endTransaction()",
+    "harmonyos": "RdbStore.beginTransaction()/commit()/rollBack()",
+    "category": "storage",
+    "note": "commit() 对应 setTransactionSuccessful()+endTransaction()，异常时 rollBack()",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "SQLiteDatabase.query() selection/selectionArgs",
+    "harmonyos": "relationalStore.RdbPredicates",
+    "category": "storage",
+    "note": "用 greaterThan/equalTo/orderByAsc 等链式方法替代 WHERE 字符串",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "SharedPreferences.registerOnSharedPreferenceChangeListener()",
+    "harmonyos": "prefs.on('change', callback)",
+    "category": "storage",
+    "note": "改为事件监听，回调参数为变化的 key 字符串",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "Cursor.moveToFirst()/moveToNext()",
+    "harmonyos": "ResultSet.goToFirstRow()/goToNextRow()",
+    "category": "storage",
+    "note": "游标遍历方法一一对应，返回 boolean",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.net.HttpURLConnection",
+    "harmonyos": "@ohos.net.http (http.createHttp().request())",
+    "category": "network",
+    "note": "一次 createHttp() 配一次 destroy()，响应含 responseCode/result/header",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "com.squareup.okhttp3.OkHttpClient",
+    "harmonyos": "@ohos.net.http",
+    "category": "network",
+    "note": "无拦截器链，鉴权头与日志需在自建封装类中处理",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "retrofit2.Retrofit",
+    "harmonyos": "@ohos.net.http + 自建 ApiService 封装类",
+    "category": "network",
+    "note": "无 Retrofit 等价物，基于 http.createHttp() 手写接口封装类",
+    "level": "wrap",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "okhttp3.WebSocket",
+    "harmonyos": "@ohos.net.webSocket",
+    "category": "network",
+    "note": "createWebSocket() 后先 on() 注册 open/message/close/error 再 connect()",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.net.Socket",
+    "harmonyos": "@ohos.net.socket (constructTCPSocketInstance)",
+    "category": "network",
+    "note": "TCP 必须先 bind() 再 connect()，数据经 on('message') 事件接收",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.net.DatagramSocket",
+    "harmonyos": "@ohos.net.socket (constructUDPSocketInstance)",
+    "category": "network",
+    "note": "UDP 实例用 send({address, data}) 发送数据报",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.net.ConnectivityManager",
+    "harmonyos": "@ohos.net.connection",
+    "category": "network",
+    "note": "hasDefaultNet() 判断联网，on('netAvailable')/on('netLost') 监听变化",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.net.wifi.WifiManager",
+    "harmonyos": "@ohos.wifiManager",
+    "category": "network",
+    "note": "isWifiActive() 替代 isWifiEnabled()，getLinkedInfo() 替代 getConnectionInfo()",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.bluetooth.BluetoothAdapter",
+    "harmonyos": "@ohos.bluetooth.access",
+    "category": "network",
+    "note": "蓝牙开关与状态管理，enableBluetooth()/getState()",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.bluetooth.le.BluetoothLeScanner",
+    "harmonyos": "@ohos.bluetooth.ble",
+    "category": "network",
+    "note": "startBLEScan() 前先注册 BLEDeviceFind 事件监听",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.INTERNET",
+    "harmonyos": "ohos.permission.INTERNET",
+    "category": "network",
+    "note": "网络访问权限声明",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.ACCESS_NETWORK_STATE",
+    "harmonyos": "ohos.permission.GET_NETWORK_INFO",
+    "category": "network",
+    "note": "查询网络状态权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.ACCESS_WIFI_STATE",
+    "harmonyos": "ohos.permission.GET_WIFI_INFO",
+    "category": "network",
+    "note": "查询 Wi-Fi 信息权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.CHANGE_WIFI_STATE",
+    "harmonyos": "ohos.permission.SET_WIFI_INFO",
+    "category": "network",
+    "note": "修改 Wi-Fi 状态权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.BLUETOOTH",
+    "harmonyos": "ohos.permission.ACCESS_BLUETOOTH",
+    "category": "network",
+    "note": "蓝牙访问权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.BLUETOOTH_ADMIN",
+    "harmonyos": "ohos.permission.ACCESS_BLUETOOTH",
+    "category": "network",
+    "note": "与 BLUETOOTH 合并为同一 OH 权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "ConnectivityManager.getActiveNetworkInfo().isConnected()",
+    "harmonyos": "connection.hasDefaultNet()",
+    "category": "network",
+    "note": "判断当前是否有可用网络",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "ConnectivityManager.registerDefaultNetworkCallback()",
+    "harmonyos": "connection.on('netAvailable')/on('netLost')",
+    "category": "network",
+    "note": "网络可用/丢失改为事件订阅，另有 netCapabilitiesChange",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "BluetoothAdapter.enable()",
+    "harmonyos": "bluetooth.enableBluetooth()",
+    "category": "network",
+    "note": "开启蓝牙",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.media.MediaPlayer",
+    "harmonyos": "@ohos.multimedia.media AVPlayer",
+    "category": "media",
+    "note": "状态机驱动：url/fdSrc 赋值触发初始化，on('stateChange') 代替 OnPreparedListener",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.media.MediaRecorder",
+    "harmonyos": "@ohos.multimedia.media AVRecorder",
+    "category": "media",
+    "note": "单一 AVRecorderConfig 对象替代链式 setter，输出用 fd:// URI",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.media.AudioManager",
+    "harmonyos": "@ohos.multimedia.audio AudioManager",
+    "category": "media",
+    "note": "audio.getAudioManager() 获取，音量组管理器替代 STREAM_* 音量类型",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.media.AudioTrack",
+    "harmonyos": "@ohos.multimedia.audio AudioRenderer",
+    "category": "media",
+    "note": "音频渲染播放",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.media.AudioRecord",
+    "harmonyos": "@ohos.multimedia.audio AudioCapturer",
+    "category": "media",
+    "note": "音频采集录音",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.camera2 (Camera2 API)",
+    "harmonyos": "@ohos.multimedia.camera",
+    "category": "media",
+    "note": "CameraInput/CaptureSession 管线替代 CameraDevice 回调",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "com.bumptech.glide.Glide",
+    "harmonyos": "Image 组件 + PixelMap",
+    "category": "media",
+    "note": "Image('https://...') 原生加载网络图，解码用 image.createImageSource/createPixelMap",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "com.squareup.picasso.Picasso",
+    "harmonyos": "Image 组件 + PixelMap",
+    "category": "media",
+    "note": "与 Glide 相同，改用 ArkUI Image 组件原生加载",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "com.google.android.exoplayer2.ExoPlayer",
+    "harmonyos": "@ohos.multimedia.media AVPlayer",
+    "category": "media",
+    "note": "播放列表/音轨选择/DRM 无对应能力，需手动处理",
+    "level": "wrap",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "AudioFocus (requestAudioFocus/abandonAudioFocus)",
+    "harmonyos": "audio.AudioInterrupt (on('audioInterrupt'))",
+    "category": "media",
+    "note": "无焦点申请机制，注册 audioInterrupt 事件由系统通知中断",
+    "level": "wrap",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.media.SoundPool",
+    "harmonyos": "@ohos.multimedia.media SoundPool",
+    "category": "media",
+    "note": "短音效播放",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "MediaPlayer.setOnPreparedListener()",
+    "harmonyos": "avPlayer.on('stateChange')",
+    "category": "media",
+    "note": "按状态机 idle→initialized→prepared→playing→paused 转换驱动",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "MediaPlayer.setDataSource()",
+    "harmonyos": "avPlayer.url / avPlayer.fdSrc",
+    "category": "media",
+    "note": "赋值即触发状态机，本地文件用 file:/// 或 fdSrc",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "MediaRecorder.setAudioSource()",
+    "harmonyos": "AVRecorderConfig.audioSourceType",
+    "category": "media",
+    "note": "如 AUDIO_SOURCE_TYPE_MIC 对应 MediaRecorder.AudioSource.MIC",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "MediaRecorder.setOutputFormat()",
+    "harmonyos": "AVRecorderConfig.profile.fileFormat",
+    "category": "media",
+    "note": "如 CFT_MPEG_4 对应 OutputFormat.MPEG_4",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "AudioManager.getStreamVolume()",
+    "harmonyos": "AudioVolumeGroupManager.getVolume()",
+    "category": "media",
+    "note": "音量组管理器上的异步方法",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "AudioManager.getStreamMaxVolume()",
+    "harmonyos": "AudioVolumeGroupManager.getMaxVolume()",
+    "category": "media",
+    "note": "获取最大音量",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "AudioManager.STREAM_MUSIC",
+    "harmonyos": "audio.AudioVolumeType.MEDIA",
+    "category": "media",
+    "note": "媒体音量类型对应",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "AudioManager.STREAM_RING",
+    "harmonyos": "audio.AudioVolumeType.RINGTONE",
+    "category": "media",
+    "note": "铃声音量类型对应",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "AudioManager.STREAM_VOICE_CALL",
+    "harmonyos": "audio.AudioVolumeType.VOICE_CALL",
+    "category": "media",
+    "note": "通话音量类型对应",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "AudioManager.STREAM_ALARM",
+    "harmonyos": "audio.AudioVolumeType.ALARM",
+    "category": "media",
+    "note": "闹钟音量类型对应",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.camera2.CameraManager",
+    "harmonyos": "camera.CameraManager (camera.getCameraManager(context))",
+    "category": "media",
+    "note": "相机管理入口，获取设备列表与输出能力",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.camera2.CameraDevice.StateCallback",
+    "harmonyos": "camera.CameraInput (createCameraInput + await open())",
+    "category": "media",
+    "note": "无回调式 openCamera，createCameraInput 后 await open()",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.camera2.CameraCaptureSession",
+    "harmonyos": "camera.CaptureSession",
+    "category": "media",
+    "note": "beginConfig/addInput/addOutput 同步配置，commitConfig 异步提交",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.camera2.StreamConfigurationMap",
+    "harmonyos": "cameraManager.getSupportedOutputCapability()",
+    "category": "media",
+    "note": "获取 previewProfiles/photoProfiles 替代 StreamConfigurationMap",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.widget.ImageView.setImageBitmap()",
+    "harmonyos": "Image(pixelMap)",
+    "category": "media",
+    "note": "ArkUI Image 组件直接接收 PixelMap",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.widget.ImageView.setImageResource()",
+    "harmonyos": "Image($r('app.media.icon'))",
+    "category": "media",
+    "note": "资源图片用 $r 引用",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.graphics.BitmapFactory",
+    "harmonyos": "@ohos.multimedia.image (createImageSource/createPixelMap)",
+    "category": "media",
+    "note": "从 fd 或 ArrayBuffer 解码图片为 PixelMap",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "getSystemService(TelephonyManager.class)",
+    "harmonyos": "@ohos.telephony.radio / @ohos.telephony.call / @ohos.telephony.sms",
+    "category": "device",
+    "note": "删除系统服务获取，直接 import 电话模块调用",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "getSystemService(SensorManager.class)",
+    "harmonyos": "@ohos.sensor",
+    "category": "device",
+    "note": "直接 import sensor 模块",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "getSystemService(LocationManager.class)",
+    "harmonyos": "@ohos.geoLocationManager",
+    "category": "device",
+    "note": "直接 import geoLocationManager 模块",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "androidx.core.app.ActivityCompat.requestPermissions()",
+    "harmonyos": "atManager.requestPermissionsFromUser(context, perms)",
+    "category": "device",
+    "note": "abilityAccessCtrl.createAtManager() 后调用，返回 Promise",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "androidx.core.content.ContextCompat.checkSelfPermission()",
+    "harmonyos": "atManager.checkAccessToken(tokenId, permission)",
+    "category": "device",
+    "note": "tokenId 来自 bundleManager.getBundleInfoForSelf",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "onRequestPermissionsResult()",
+    "harmonyos": "requestPermissionsFromUser() 返回的 Promise",
+    "category": "device",
+    "note": "删除回调重写，改用 Promise 处理结果",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "AndroidManifest.xml <uses-permission>",
+    "harmonyos": "module.json5 requestPermissions",
+    "category": "device",
+    "note": "权限声明位置变更",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.ACCESS_FINE_LOCATION",
+    "harmonyos": "ohos.permission.APPROXIMATELY_LOCATION + ohos.permission.LOCATION",
+    "category": "device",
+    "note": "精确定位需同时声明两个 OH 权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.ACCESS_COARSE_LOCATION",
+    "harmonyos": "ohos.permission.APPROXIMATELY_LOCATION",
+    "category": "device",
+    "note": "粗略定位权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.CAMERA",
+    "harmonyos": "ohos.permission.CAMERA",
+    "category": "device",
+    "note": "相机权限，名称一致",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.RECORD_AUDIO",
+    "harmonyos": "ohos.permission.MICROPHONE",
+    "category": "device",
+    "note": "录音权限改名为麦克风权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.READ_CONTACTS",
+    "harmonyos": "ohos.permission.READ_CONTACTS",
+    "category": "device",
+    "note": "读取联系人权限，名称一致",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.CALL_PHONE",
+    "harmonyos": "ohos.permission.PLACE_CALL",
+    "category": "device",
+    "note": "拨打电话权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.SEND_SMS",
+    "harmonyos": "ohos.permission.SEND_MESSAGES",
+    "category": "device",
+    "note": "发送短信权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.READ_CALENDAR",
+    "harmonyos": "ohos.permission.READ_CALENDAR",
+    "category": "device",
+    "note": "读取日历权限，名称一致",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.WRITE_CALENDAR",
+    "harmonyos": "ohos.permission.WRITE_CALENDAR",
+    "category": "device",
+    "note": "写入日历权限，名称一致",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.permission.BODY_SENSORS",
+    "harmonyos": "ohos.permission.ACTIVITY_MOTION",
+    "category": "device",
+    "note": "身体传感器权限",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.telephony.TelephonyManager.getNetworkType()",
+    "harmonyos": "radio.getNetworkState()",
+    "category": "device",
+    "note": "查询网络状态信息",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.telephony.TelephonyManager.isNetworkRoaming()",
+    "harmonyos": "radio.getNetworkState().isRoaming",
+    "category": "device",
+    "note": "漫游状态判断",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.content.Intent.ACTION_CALL",
+    "harmonyos": "call.makeCall(phoneNumber)",
+    "category": "device",
+    "note": "拨号意图改为直接调用 makeCall",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.telephony.SmsManager.sendTextMessage()",
+    "harmonyos": "sms.sendMessage({slotId, destinationHost, content})",
+    "category": "device",
+    "note": "发送短信，参数改为对象",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.telephony.TelephonyManager.getCallState()",
+    "harmonyos": "call.hasCall()",
+    "category": "device",
+    "note": "判断是否有通话进行中",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.SensorManager.registerListener()",
+    "harmonyos": "sensor.on(sensor.SensorId.X, callback)",
+    "category": "device",
+    "note": "传感器订阅改为按 SensorId 事件注册",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.SensorManager.unregisterListener()",
+    "harmonyos": "sensor.off(sensor.SensorId.X)",
+    "category": "device",
+    "note": "取消传感器订阅",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.Sensor.TYPE_ACCELEROMETER",
+    "harmonyos": "sensor.SensorId.ACCELEROMETER",
+    "category": "device",
+    "note": "加速度计",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.Sensor.TYPE_GYROSCOPE",
+    "harmonyos": "sensor.SensorId.GYROSCOPE",
+    "category": "device",
+    "note": "陀螺仪",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.Sensor.TYPE_LIGHT",
+    "harmonyos": "sensor.SensorId.AMBIENT_LIGHT",
+    "category": "device",
+    "note": "环境光传感器",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.Sensor.TYPE_MAGNETIC_FIELD",
+    "harmonyos": "sensor.SensorId.MAGNETIC_FIELD",
+    "category": "device",
+    "note": "磁场传感器",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.Sensor.TYPE_PRESSURE",
+    "harmonyos": "sensor.SensorId.BAROMETER",
+    "category": "device",
+    "note": "气压计",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.Sensor.TYPE_PROXIMITY",
+    "harmonyos": "sensor.SensorId.PROXIMITY",
+    "category": "device",
+    "note": "距离传感器",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.hardware.SensorEvent.values[]",
+    "harmonyos": "回调 data.x / data.y / data.z",
+    "category": "device",
+    "note": "传感器数据数组改为直接属性访问",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.location.LocationManager.requestLocationUpdates()",
+    "harmonyos": "geoLocationManager.on('locationChange', requestInfo, callback)",
+    "category": "device",
+    "note": "持续定位改为事件订阅，requestInfo 含 priority/scenario/timeInterval/distanceInterval",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.location.LocationManager.getLastKnownLocation()",
+    "harmonyos": "geoLocationManager.getCurrentLocation(requestInfo)",
+    "category": "device",
+    "note": "单次定位，返回 Promise",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.location.LocationManager.removeUpdates()",
+    "harmonyos": "geoLocationManager.off('locationChange', callback)",
+    "category": "device",
+    "note": "停止定位监听",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.nfc.NfcAdapter.getDefaultAdapter()",
+    "harmonyos": "@ohos.nfc.controller",
+    "category": "device",
+    "note": "无需适配器对象，直接 import controller 模块",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.nfc.NfcAdapter.isEnabled()",
+    "harmonyos": "controller.isNfcAvailable()",
+    "category": "device",
+    "note": "查询 NFC 可用性",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.nfc.NfcAdapter.enable()",
+    "harmonyos": "controller.openNfc()",
+    "category": "device",
+    "note": "打开 NFC",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.nfc.Tag / NdefMessage",
+    "harmonyos": "@ohos.nfc.tag",
+    "category": "device",
+    "note": "NFC 标签读写使用 tag 模块",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "androidx.core.app.NotificationCompat.Builder",
+    "harmonyos": "notificationManager.NotificationRequest",
+    "category": "device",
+    "note": "构建通知改为 NotificationRequest 对象，contentType 区分内容类型",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.app.NotificationManager.notify()",
+    "harmonyos": "notificationManager.publish(request)",
+    "category": "device",
+    "note": "发布通知",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.app.NotificationManager.cancel()",
+    "harmonyos": "notificationManager.cancel(id)",
+    "category": "device",
+    "note": "取消通知，方法名一致",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.app.NotificationChannel",
+    "harmonyos": "NotificationRequest.slotType",
+    "category": "device",
+    "note": "无通知渠道概念，用 slotType 如 SOCIAL_COMMUNICATION 代替",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.os.Vibrator.vibrate()",
+    "harmonyos": "vibrator.startVibration({type:'time', duration})",
+    "category": "device",
+    "note": "振动参数改为对象",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.os.Vibrator.cancel()",
+    "harmonyos": "vibrator.stopVibration()",
+    "category": "device",
+    "note": "停止振动",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.os.PowerManager.isScreenOn()/isInteractive()",
+    "harmonyos": "power.isScreenOn()",
+    "category": "device",
+    "note": "屏幕状态查询",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.os.PowerManager.WakeLock",
+    "harmonyos": "@ohos.runningLock (runningLock.create/ hold/unhold)",
+    "category": "device",
+    "note": "唤醒锁改由 runningLock 模块管理",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.os.PowerManager.reboot()",
+    "harmonyos": "power.rebootDevice(reason)",
+    "category": "device",
+    "note": "重启设备",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "int / long / short / byte",
+    "harmonyos": "number",
+    "category": "syntax",
+    "note": "所有整型原生类型统一为 number",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "float / double",
+    "harmonyos": "number",
+    "category": "syntax",
+    "note": "浮点类型统一为 number",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "char",
+    "harmonyos": "string",
+    "category": "syntax",
+    "note": "字符类型改为单字符字符串",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.lang.String",
+    "harmonyos": "string",
+    "category": "syntax",
+    "note": "字符串类型小写",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "byte[]",
+    "harmonyos": "Uint8Array / ArrayBuffer",
+    "category": "syntax",
+    "note": "索引访问用 Uint8Array，I/O 用 ArrayBuffer",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "int[] / double[]",
+    "harmonyos": "number[]",
+    "category": "syntax",
+    "note": "数组类型用 T[] 或 Array<T>",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.ArrayList",
+    "harmonyos": "Array<T>",
+    "category": "syntax",
+    "note": "add→push、get(0)→[0]、size→length",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.LinkedList",
+    "harmonyos": "Array<T>",
+    "category": "syntax",
+    "note": "无链表实现，统一用数组",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.HashMap",
+    "harmonyos": "Map<K,V>",
+    "category": "syntax",
+    "note": "put→set、containsKey→has",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.TreeMap",
+    "harmonyos": "Map<K,V>",
+    "category": "syntax",
+    "note": "有序性需手动排序",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.HashSet",
+    "harmonyos": "Set<T>",
+    "category": "syntax",
+    "note": "add/contains/remove→add/has/delete",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "System.out.println()",
+    "harmonyos": "console.log()",
+    "category": "syntax",
+    "note": "标准输出打印",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.util.Log.d()",
+    "harmonyos": "hilog.info(domain, tag, format, args)",
+    "category": "syntax",
+    "note": "调试日志，占位符用 %{public}s",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.util.Log.e()",
+    "harmonyos": "hilog.error(domain, tag, format, args)",
+    "category": "syntax",
+    "note": "错误日志",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "String.format()",
+    "harmonyos": "模板字符串 `Hello ${name}`",
+    "category": "syntax",
+    "note": "格式化改为模板字面量",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "Integer.parseInt()",
+    "harmonyos": "Number.parseInt()",
+    "category": "syntax",
+    "note": "字符串转整数",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "System.currentTimeMillis()",
+    "harmonyos": "Date.now()",
+    "category": "syntax",
+    "note": "当前时间戳毫秒数",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.UUID.randomUUID()",
+    "harmonyos": "util.generateRandomUUID() (@ohos.util)",
+    "category": "syntax",
+    "note": "生成随机 UUID",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.util.Base64",
+    "harmonyos": "util.Base64Helper (@ohos.util)",
+    "category": "syntax",
+    "note": "Base64 编解码",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.regex.Pattern / Matcher",
+    "harmonyos": "RegExp / string.match()",
+    "category": "syntax",
+    "note": "正则匹配",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.Arrays.sort()",
+    "harmonyos": "array.sort()",
+    "category": "syntax",
+    "note": "数组排序",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.Collections.sort()",
+    "harmonyos": "array.sort()",
+    "category": "syntax",
+    "note": "集合排序",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.lang.Thread / Runnable",
+    "harmonyos": "@kit.ArkTS taskpool (Task/execute)",
+    "category": "syntax",
+    "note": "后台线程改为任务池，函数需 @Concurrent 装饰",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.os.AsyncTask",
+    "harmonyos": "async/await",
+    "category": "syntax",
+    "note": "doInBackground/onPostExecute 改为 async 函数 + await",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.os.Handler.postDelayed()",
+    "harmonyos": "setTimeout()",
+    "category": "syntax",
+    "note": "延迟执行任务",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.util.Optional<T>",
+    "harmonyos": "T | undefined",
+    "category": "syntax",
+    "note": "orElse→??、isPresent→!== undefined",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.io.Serializable",
+    "harmonyos": "interface + JSON.stringify/parse",
+    "category": "syntax",
+    "note": "无序列化机制，改用普通对象加 JSON 传输",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "android.os.Parcelable",
+    "harmonyos": "interface + JSON（跨进程用 @ohos.rpc.MessageSequence）",
+    "category": "syntax",
+    "note": "无 Parcelable，改用普通接口对象",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.io.File / FileOutputStream",
+    "harmonyos": "@kit.CoreFileKit fileIo (openSync/writeSync/readSync)",
+    "category": "syntax",
+    "note": "文件 I/O 改用 fileIo 模块",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "org.json.JSONObject",
+    "harmonyos": "JSON.stringify() / JSON.parse() + interface",
+    "category": "syntax",
+    "note": "JSON 读写用内置 API，配合 interface 强类型",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "com.google.gson.Gson",
+    "harmonyos": "JSON.parse() / JSON.stringify()",
+    "category": "syntax",
+    "note": "无反射，用 interface 断言解析结果",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.time.LocalDateTime",
+    "harmonyos": "Date",
+    "category": "syntax",
+    "note": "时间对象改用 Date",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "java.time.format.DateTimeFormatter",
+    "harmonyos": "@ohos.intl DateTimeFormat",
+    "category": "syntax",
+    "note": "本地化时间格式化",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "final 变量",
+    "harmonyos": "const",
+    "category": "syntax",
+    "note": "编译期常量",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "final 字段",
+    "harmonyos": "readonly",
+    "category": "syntax",
+    "note": "类字段只读",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "for (T item : list) 增强 for",
+    "harmonyos": "for (let item of list)",
+    "category": "syntax",
+    "note": "for-each 循环语法",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "Kotlin suspend fun",
+    "harmonyos": "async function (返回 Promise)",
+    "category": "syntax",
+    "note": "协程函数改为 async 函数",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "Java Stream API (filter/map/sorted/collect)",
+    "harmonyos": "Array 方法链 filter()/map()/sort()",
+    "category": "syntax",
+    "note": "流式处理改为数组方法链",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch2.md"
+  },
+  {
+    "android": "Activity / AppCompatActivity",
+    "harmonyos": "UIAbility (@ohos.app.ability.UIAbility)",
+    "category": "core",
+    "note": "Activity 迁移为 Stage 模型 UIAbility 组件",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Application",
+    "harmonyos": "AbilityStage (@ohos.app.ability.AbilityStage)",
+    "category": "core",
+    "note": "应用级初始化入口",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "IntentService",
+    "harmonyos": "onRequest() + TaskPool",
+    "category": "core",
+    "note": "无直接对应，用 onRequest 加任务池实现后台串行任务",
+    "level": "wrap",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Intent",
+    "harmonyos": "Want (@ohos.app.ability.Want)",
+    "category": "core",
+    "note": "意图对象整体替换",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "AIDL / Binder",
+    "harmonyos": "@ohos.rpc (RPC)",
+    "category": "core",
+    "note": "跨进程通信改用 RPC 机制",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Activity.onCreate(Bundle)",
+    "harmonyos": "UIAbility.onWindowStageCreate() + windowStage.loadContent()",
+    "category": "core",
+    "note": "初始化与页面加载移入窗口创建回调",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Activity.onResume()",
+    "harmonyos": "UIAbility.onForeground()",
+    "category": "core",
+    "note": "回到前台回调",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Activity.onPause()",
+    "harmonyos": "UIAbility.onBackground()",
+    "category": "core",
+    "note": "退到后台回调",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Activity.onDestroy()",
+    "harmonyos": "UIAbility.onDestroy()",
+    "category": "core",
+    "note": "销毁回调",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Activity.onNewIntent(Intent)",
+    "harmonyos": "UIAbility.onNewWant(want, launchParam)",
+    "category": "core",
+    "note": "接收新意图回调",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Activity.getIntent()",
+    "harmonyos": "this.launchWant",
+    "category": "core",
+    "note": "获取启动 Want，onCreate 之后可用",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Activity.finish()",
+    "harmonyos": "this.context.terminateSelf()",
+    "category": "core",
+    "note": "关闭自身 Ability",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Service.onStartCommand(intent, flags, startId)",
+    "harmonyos": "ServiceExtensionAbility.onRequest(want, startId)",
+    "category": "core",
+    "note": "服务启动命令回调",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Service.onBind(intent)",
+    "harmonyos": "onConnect(want)（返回 rpc.RemoteObject）",
+    "category": "core",
+    "note": "服务绑定改为返回远程对象",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Service.stopSelf()",
+    "harmonyos": "this.context.terminateSelf()",
+    "category": "core",
+    "note": "停止自身服务",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Context.startService(intent)",
+    "harmonyos": "context.startServiceExtensionAbility(want)",
+    "category": "core",
+    "note": "启动服务扩展能力",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Context.sendBroadcast(intent)",
+    "harmonyos": "commonEventManager.publish(event, options)",
+    "category": "core",
+    "note": "发送广播改为发布公共事件",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "BroadcastReceiver.onReceive(context, intent)",
+    "harmonyos": "subscribe 回调 (err, data)",
+    "category": "core",
+    "note": "接收回调签名改为回调函数",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Intent.getAction()",
+    "harmonyos": "data.event",
+    "category": "core",
+    "note": "获取事件名",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "LocalBroadcastManager",
+    "harmonyos": "emitter (@ohos.events.emitter)",
+    "category": "core",
+    "note": "进程内事件改用 emitter 的 on/emit/off",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "new Intent(this, Target.class)",
+    "harmonyos": "{ bundleName: '...', abilityName: '...' }",
+    "category": "core",
+    "note": "显式意图构造改为 Want 字面量",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Intent action",
+    "harmonyos": "Want action",
+    "category": "core",
+    "note": "意图动作字段",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Intent categories",
+    "harmonyos": "Want entities",
+    "category": "core",
+    "note": "意图类别字段",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Intent data (Uri)",
+    "harmonyos": "Want uri",
+    "category": "core",
+    "note": "意图数据 URI 字段",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Intent extras (Bundle)",
+    "harmonyos": "Want parameters (Record<string, Object>)",
+    "category": "core",
+    "note": "意图附加数据字段",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "intent.putExtra(key, value)",
+    "harmonyos": "want.parameters = { key: value }",
+    "category": "core",
+    "note": "写入意图参数",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "intent.getStringExtra(key)",
+    "harmonyos": "want.parameters?.['key'] as string",
+    "category": "core",
+    "note": "读取字符串参数",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "intent.getIntExtra(key, def)",
+    "harmonyos": "want.parameters?.['key'] as number",
+    "category": "core",
+    "note": "读取整型参数",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "intent.getBooleanExtra(key, def)",
+    "harmonyos": "want.parameters?.['key'] as boolean",
+    "category": "core",
+    "note": "读取布尔参数",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "startActivity(intent)",
+    "harmonyos": "context.startAbility(want)",
+    "category": "core",
+    "note": "启动 Ability",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "startActivityForResult(intent, code)",
+    "harmonyos": "context.startAbilityForResult(want)（返回 Promise<AbilityResult>）",
+    "category": "core",
+    "note": "带结果启动 Ability",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "setResult(RESULT_OK, data) + finish()",
+    "harmonyos": "context.terminateSelfWithResult({ resultCode: 0, want })",
+    "category": "core",
+    "note": "返回结果给调用方",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "onActivityResult(req, res, data)",
+    "harmonyos": "startAbilityForResult().then((result: AbilityResult) => {})",
+    "category": "core",
+    "note": "接收返回结果改为 Promise 回调",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Intent.ACTION_VIEW + Uri",
+    "harmonyos": "action: 'ohos.want.action.viewData'",
+    "category": "core",
+    "note": "查看动作常量",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Intent.ACTION_SEND",
+    "harmonyos": "action: 'ohos.want.action.sendData'",
+    "category": "core",
+    "note": "分享动作常量",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "ContentProvider.query(uri, projection, selection, selectionArgs, sortOrder)",
+    "harmonyos": "query(uri, predicates, columns, callback)",
+    "category": "storage",
+    "note": "查询接口签名改写",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "ContentProvider.insert(uri, values)",
+    "harmonyos": "insert(uri, valueBucket, callback)",
+    "category": "storage",
+    "note": "插入接口签名改写",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "ContentProvider.update(uri, values, selection, selectionArgs)",
+    "harmonyos": "update(uri, predicates, valueBucket, callback)",
+    "category": "storage",
+    "note": "更新接口签名改写",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "ContentProvider.delete(uri, selection, selectionArgs)",
+    "harmonyos": "delete(uri, predicates, callback)",
+    "category": "storage",
+    "note": "删除接口签名改写",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "ContentValues",
+    "harmonyos": "ValuesBucket (@ohos.data.relationalStore)；条件用 DataSharePredicates",
+    "category": "storage",
+    "note": "数据载体对象",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "content://authority/table URI",
+    "harmonyos": "datashare:///com.example.myapp/table",
+    "category": "storage",
+    "note": "共享数据 URI 格式变更",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "ContentResolver",
+    "harmonyos": "dataShare.createDataShareHelper(context, uri)",
+    "category": "storage",
+    "note": "客户端数据访问入口",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "SQLiteDatabase / SQLiteOpenHelper",
+    "harmonyos": "RdbStore (@ohos.data.relationalStore)",
+    "category": "storage",
+    "note": "关系型数据库替换",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Activity.onSaveInstanceState(Bundle)",
+    "harmonyos": "PersistentStorage / AppStorage",
+    "category": "storage",
+    "note": "状态保存改用持久化存储",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "View + XML 命令式 UI 范式",
+    "harmonyos": "ArkUI 声明式 @Component + build()",
+    "category": "ui",
+    "note": "UI 范式整体切换",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "findViewById(R.id.x)",
+    "harmonyos": "@State / @Prop / @Link 数据绑定",
+    "category": "ui",
+    "note": "视图查找改为状态绑定",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "View.setText() 等命令式视图操作",
+    "harmonyos": "修改 @State 变量触发重渲染",
+    "category": "ui",
+    "note": "命令式视图操作改为状态驱动",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "View.setVisibility(View.GONE)",
+    "harmonyos": "if (this.show) { ... } 条件渲染",
+    "category": "ui",
+    "note": "显隐控制改为条件渲染",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "本地字段 + view.setX()",
+    "harmonyos": "@State",
+    "category": "ui",
+    "note": "组件内响应式状态",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "父组件向子视图传值",
+    "harmonyos": "@Prop",
+    "category": "ui",
+    "note": "单向父传子（值拷贝）",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "双向绑定",
+    "harmonyos": "@Link",
+    "category": "ui",
+    "note": "双向共享引用",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "ViewModel / LiveData / StateFlow",
+    "harmonyos": "@Observed 类 + @ObjectLink",
+    "category": "ui",
+    "note": "可观察模型对象",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "单例 / 全局状态",
+    "harmonyos": "AppStorage / LocalStorage",
+    "category": "ui",
+    "note": "应用级或页面级全局状态",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "AlertDialog",
+    "harmonyos": "AlertDialog.show({...}) 或 @CustomDialog",
+    "category": "ui",
+    "note": "对话框，复杂场景用自定义弹窗",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Toolbar / ActionBar",
+    "harmonyos": "Navigation() 的 .title()/.menus()",
+    "category": "ui",
+    "note": "标题栏集成于 Navigation",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "TabLayout + ViewPager",
+    "harmonyos": "Tabs + TabContent（@TabBuilder 自定义页签）",
+    "category": "ui",
+    "note": "页签切换，FragmentPagerAdapter 一并替换",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "layout_below=\"@id/X\"",
+    "harmonyos": ".alignRules({ top: { anchor: 'X', align: VerticalAlign.Bottom } })",
+    "category": "ui",
+    "note": "相对布局对齐规则",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "GridLayout",
+    "harmonyos": "Grid()（子项用 GridItem()）",
+    "category": "ui",
+    "note": "网格布局，列数用 .columnsTemplate()",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "RecyclerView.Adapter",
+    "harmonyos": "IDataSource 实现类（配合 LazyForEach）",
+    "category": "ui",
+    "note": "适配器改为数据源接口",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "onCreateViewHolder() / onBindViewHolder()",
+    "harmonyos": "@Builder 或子 @Component",
+    "category": "ui",
+    "note": "子项构建改为构建函数",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "getItemCount()",
+    "harmonyos": "totalCount()",
+    "category": "ui",
+    "note": "数据总数方法",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "notifyDataSetChanged()",
+    "harmonyos": "notifyDataReload()",
+    "category": "ui",
+    "note": "全量刷新",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "LinearLayoutManager(VERTICAL)",
+    "harmonyos": "List（默认纵向）",
+    "category": "ui",
+    "note": "纵向列表布局管理器",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "LinearLayoutManager(HORIZONTAL)",
+    "harmonyos": "List().listDirection(Axis.Horizontal)",
+    "category": "ui",
+    "note": "横向列表布局管理器",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "RecyclerView.Adapter 多视图类型 (getItemViewType)",
+    "harmonyos": "LazyForEach builder 内 if/else 选择 @Builder",
+    "category": "ui",
+    "note": "多类型子项渲染",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Fragment",
+    "harmonyos": "独立 @Component struct",
+    "category": "ui",
+    "note": "片段改为组件",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "FragmentManager.replace()",
+    "harmonyos": "NavPathStack.pushPath()",
+    "category": "ui",
+    "note": "片段切换",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "FragmentTransaction.addToBackStack()",
+    "harmonyos": "NavPathStack 自动维护回退栈",
+    "category": "ui",
+    "note": "回退栈管理",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Fragment.getArguments().getString(key)",
+    "harmonyos": "NavPathStack 参数或 @Prop",
+    "category": "ui",
+    "note": "片段参数获取",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "承载 Fragment 的 Activity",
+    "harmonyos": "Navigation() + NavRouter/NavDestination",
+    "category": "ui",
+    "note": "片段宿主页面",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "setOnClickListener()",
+    "harmonyos": ".onClick(() => {})",
+    "category": "ui",
+    "note": "点击事件",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "setOnLongClickListener()",
+    "harmonyos": ".gesture(LongPressGesture().onAction())",
+    "category": "ui",
+    "note": "长按事件",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "addTextChangedListener()",
+    "harmonyos": "TextInput .onChange((value) => {})",
+    "category": "ui",
+    "note": "文本变化监听",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "setOnItemClickListener()",
+    "harmonyos": "ListItem .onClick()",
+    "category": "ui",
+    "note": "列表项点击",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "onBackPressed()",
+    "harmonyos": "@Entry 页面 .onBackPress(() => true)",
+    "category": "ui",
+    "note": "返回键拦截",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "SwipeRefreshLayout.setOnRefreshListener()",
+    "harmonyos": "Refresh({ refreshing: $var }) { List() {} }",
+    "category": "ui",
+    "note": "下拉刷新",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "ObjectAnimator.ofFloat(view, 'alpha', 0f, 1f)",
+    "harmonyos": "animateTo() 内修改 .opacity()",
+    "category": "ui",
+    "note": "属性动画",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Lottie",
+    "harmonyos": "@ohos/lottie 三方库（API 相同）",
+    "category": "ui",
+    "note": "Lottie 动画",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "共享元素转场 (SharedElementTransition)",
+    "harmonyos": "geometryTransition('sharedId')",
+    "category": "ui",
+    "note": "共享元素动画，源与目标同 id",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "自定义 View (extends View)",
+    "harmonyos": "@Component struct",
+    "category": "ui",
+    "note": "自定义视图改为自定义组件",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "onDraw(Canvas)",
+    "harmonyos": "build() 内 Canvas 组件或形状组合（Circle/Rect/Path）",
+    "category": "ui",
+    "note": "自绘逻辑",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "onMeasure() / onLayout()",
+    "harmonyos": ".width()/.height()/.constraintSize()",
+    "category": "ui",
+    "note": "测量布局不再需要",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "attrs.xml 自定义属性",
+    "harmonyos": "@Prop / @Link 参数",
+    "category": "ui",
+    "note": "自定义属性改为组件参数",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "styles.xml / themes.xml",
+    "harmonyos": "@Styles 函数或 @Extend 装饰器",
+    "category": "ui",
+    "note": "样式定义",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "dp",
+    "harmonyos": "vp",
+    "category": "ui",
+    "note": "尺寸单位，数值默认即 vp",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "sp",
+    "harmonyos": "fp",
+    "category": "ui",
+    "note": "字号单位",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "match_parent",
+    "harmonyos": ".width('100%').height('100%')",
+    "category": "ui",
+    "note": "填满父容器",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "wrap_content",
+    "harmonyos": "省略 .width()/.height()（默认自适应）",
+    "category": "ui",
+    "note": "自适应尺寸",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "R.string.xxx",
+    "harmonyos": "$r('app.string.xxx')",
+    "category": "config",
+    "note": "字符串资源引用",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "R.drawable.xxx",
+    "harmonyos": "$r('app.media.xxx')",
+    "category": "config",
+    "note": "图片资源引用",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "R.color.xxx",
+    "harmonyos": "$r('app.color.xxx') 或 Color.xxx",
+    "category": "config",
+    "note": "颜色资源引用",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "AndroidManifest.xml",
+    "harmonyos": "module.json5",
+    "category": "config",
+    "note": "应用清单文件",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "build.gradle (app)",
+    "harmonyos": "build-profile.json5 + oh-package.json5",
+    "category": "config",
+    "note": "构建配置拆分",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Gradle 构建系统",
+    "harmonyos": "hvigor",
+    "category": "config",
+    "note": "构建系统替换",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "android:label",
+    "harmonyos": "module.description / abilities[].label",
+    "category": "config",
+    "note": "应用名称",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "<activity>",
+    "harmonyos": "abilities[] 条目（type: page）",
+    "category": "config",
+    "note": "Activity 注册",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "<service>",
+    "harmonyos": "extensionAbilities[] 条目（type: service）",
+    "category": "config",
+    "note": "Service 注册",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "<provider>",
+    "harmonyos": "extensionAbilities[] 条目（type: dataShare）",
+    "category": "config",
+    "note": "Provider 注册",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "<receiver>",
+    "harmonyos": "无清单注册，运行时 commonEventManager 订阅",
+    "category": "config",
+    "note": "广播注册方式改为代码订阅",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "android:exported",
+    "harmonyos": "abilities[].exported",
+    "category": "config",
+    "note": "导出开关，语义相同",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "android:launchMode",
+    "harmonyos": "abilities[].launchType（standard/singleton/specified）",
+    "category": "config",
+    "note": "启动模式，singleTask/singleInstance 对应 singleton",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "<intent-filter>",
+    "harmonyos": "abilities[].skills 数组",
+    "category": "config",
+    "note": "意图过滤声明",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "<action>",
+    "harmonyos": "skills[].actions",
+    "category": "config",
+    "note": "动作声明",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "<data android:scheme/host/path>",
+    "harmonyos": "skills[].uris: [{ scheme, host, path }]",
+    "category": "config",
+    "note": "深链 URI 声明",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "android.intent.action.MAIN + android.intent.category.LAUNCHER",
+    "harmonyos": "skills: actions ['ohos.want.action.home'] + entities ['entity.system.home']",
+    "category": "config",
+    "note": "入口 Ability 声明",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "compileSdkVersion",
+    "harmonyos": "build-profile.json5 compileSdkVersion",
+    "category": "config",
+    "note": "编译 SDK 版本",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "minSdkVersion",
+    "harmonyos": "build-profile.json5 compatibleSdkVersion",
+    "category": "config",
+    "note": "最低兼容版本，语义有差异",
+    "level": "rewrite",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "dependencies { implementation ... }",
+    "harmonyos": "oh-package.json5 dependencies",
+    "category": "config",
+    "note": "依赖声明",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "res/values/strings.xml",
+    "harmonyos": "resources/base/element/string.json",
+    "category": "config",
+    "note": "字符串资源文件",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "res/values/colors.xml",
+    "harmonyos": "resources/base/element/color.json",
+    "category": "config",
+    "note": "颜色资源文件",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "res/values/dimens.xml",
+    "harmonyos": "resources/base/element/float.json",
+    "category": "config",
+    "note": "尺寸资源文件",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "res/drawable/",
+    "harmonyos": "resources/base/media/",
+    "category": "config",
+    "note": "图片资源目录",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "res/mipmap/",
+    "harmonyos": "resources/base/media/",
+    "category": "config",
+    "note": "应用图标目录",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "<uses-permission>",
+    "harmonyos": "module.json5 requestPermissions 数组",
+    "category": "permission",
+    "note": "权限声明位置，含 name/reason/usedScene",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  },
+  {
+    "android": "Handler.postDelayed() / Runnable",
+    "harmonyos": "setTimeout()",
+    "category": "async",
+    "note": "延时任务改用定时器",
+    "level": "direct",
+    "source": "A2OH/a2oh_batch1.md"
+  }
+];
+</script>
+<script>
+  const CATS = {
+    core: "核心框架", ui: "UI组件", layout: "布局容器", style: "样式属性",
+    storage: "数据存储", media: "媒体", network: "网络", permission: "权限",
+    async: "异步处理", utils: "工具类", pattern: "代码模式",
+    lifecycle: "生命周期", device: "设备能力", config: "工程配置", syntax: "语法对照"
+  };
+  const LEVELS = { direct: "直接对应", rewrite: "需改写", wrap: "需自行封装", warn: "注意" };
+  const DATA = (typeof MAPPING_DATA !== "undefined") ? MAPPING_DATA : []; const LOAD_ERR = !DATA.length;
+
+  let state = { kw: "", cat: "all", level: "all" };
+
+  function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  function filtered() {
+    const kw = state.kw.trim().toLowerCase();
+    return DATA.filter(d => {
+      if (state.cat !== "all" && d.category !== state.cat) return false;
+      if (state.level !== "all" && d.level !== state.level) return false;
+      if (!kw) return true;
+      const hay = (d.android + " " + d.harmonyos + " " + (d.note||"") + " " + (CATS[d.category]||"")).toLowerCase();
+      return hay.includes(kw);
+    });
+  }
+
+  function renderCats() {
+    const counts = {};
+    DATA.forEach(d => counts[d.category] = (counts[d.category]||0)+1);
+    const keys = ["all"].concat(Object.keys(CATS).filter(k => counts[k]));
+    document.getElementById("cats").innerHTML = keys.map(k =>
+      `<span class="chip ${state.cat===k?'active':''}" data-cat="${k}">${k==='all'?'全部':CATS[k]}</span>`
+    ).join("");
+    document.querySelectorAll("#cats .chip").forEach(el =>
+      el.onclick = () => { state.cat = el.dataset.cat; renderCats(); render(); });
+  }
+
+  function renderLevels() {
+    document.getElementById("levels").innerHTML = ["all"].concat(Object.keys(LEVELS)).map(k =>
+      `<span class="level-chip ${state.level===k?'':'off'}" data-lv="${k}" style="border-color:${k==='all'?'#ccc':''}">${k==='all'?'全部级别':LEVELS[k]}</span>`
+    ).join("");
+    document.querySelectorAll("#levels .level-chip").forEach(el =>
+      el.onclick = () => { state.level = el.dataset.lv; renderLevels(); render(); });
+  }
+
+  function render() {
+    const list = filtered();
+    document.getElementById("stat-total").textContent = DATA.length;
+    const catN = new Set(DATA.map(d => d.category)).size;
+    document.getElementById("stat-cat").textContent = catN;
+    document.getElementById("stat-wrap").textContent = DATA.filter(d=>d.level==="wrap").length;
+    document.getElementById("meta").textContent = `共 ${list.length} 条结果 · 点击分类或级别筛选`;
+    const box = document.getElementById("list"); if (LOAD_ERR) { box.innerHTML = '<div class="empty">⚠️ 映射数据未加载成功。<br>请在文件管理器里直接双击 index.html，用 Chrome 或 Edge 浏览器打开。</div>'; return; }
+    if (!list.length) {
+      box.innerHTML = `<div class="empty">没有匹配的映射。试试换关键词，比如 "列表"、"权限"、"Room"。</div>`;
+      return;
+    }
+    box.innerHTML = list.map(d => `
+      <div class="card">
+        <div class="top">
+          <span class="from">${esc(d.android)}</span>
+          <span class="arrow">→</span>
+          <span class="to">${esc(d.harmonyos)}</span>
+          <span class="badge cat">${esc(CATS[d.category]||d.category)}</span>
+          <span class="badge ${esc(d.level)}">${esc(LEVELS[d.level]||d.level)}</span>
+        </div>
+        <div class="note">${esc(d.note||"")}</div>
+        <div class="src">来源：${esc(d.source||"")}</div>
+      </div>`).join("");
+  }
+
+  document.getElementById("search").addEventListener("input", e => { state.kw = e.target.value; render(); });
+  document.getElementById("btn-clear").addEventListener("click", () => {
+    document.getElementById("search").value = ""; state.kw = ""; render();
+  });
+
+  renderCats();
+  renderLevels();
+  render();
+</script>
+</body>
+</html>
